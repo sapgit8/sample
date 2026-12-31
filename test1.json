@@ -1,0 +1,62 @@
+
+use strict;
+use warnings;
+use Win32::API;
+use POSIX qw(strftime);
+
+# ==========================================
+# WINDOWS 11 SESSION KEEP ALIVE
+# ==========================================
+
+use constant ES_CONTINUOUS       => 0x80000000;
+use constant ES_SYSTEM_REQUIRED  => 0x00000001;
+use constant ES_DISPLAY_REQUIRED => 0x00000002;
+
+my $executionState = Win32::API->new(
+    'kernel32',
+    'SetThreadExecutionState',
+    'N',
+    'N'
+) or die "Unable to load Windows API: $^E\n";
+
+# Refresh interval in seconds
+my $interval = 30;
+
+$| = 1;
+
+# Restore normal Windows power settings on exit
+$SIG{'INT'} = sub {
+    $executionState->Call(ES_CONTINUOUS);
+    print "\nKeep Alive stopped.\n";
+    print "Normal power management restored.\n";
+    exit(0);
+};
+
+print "==========================================\n";
+print " WINDOWS 11 SESSION KEEP ALIVE\n";
+print "==========================================\n";
+print "Status   : ACTIVE\n";
+print "Interval : $interval seconds\n";
+print "Press CTRL+C to stop.\n";
+print "==========================================\n\n";
+
+while (1) {
+
+    my $result = $executionState->Call(
+        ES_CONTINUOUS |
+        ES_SYSTEM_REQUIRED |
+        ES_DISPLAY_REQUIRED
+    );
+
+    my $timestamp = strftime(
+        "%Y-%m-%d %H:%M:%S", localtime
+    );
+
+    if ($result) {
+        print "[$timestamp] Session Keep Alive - OK\n";
+    } else {
+        print "[$timestamp] WARNING: API call failed\n";
+    }
+
+    sleep($interval);
+}
